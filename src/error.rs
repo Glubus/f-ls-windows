@@ -33,6 +33,23 @@ pub enum Error {
         /// Highest supported binding id.
         max: usize,
     },
+    /// The hidden Windows message window class could not be registered.
+    WindowClass {
+        /// Underlying OS error.
+        source: io::Error,
+    },
+    /// The hidden Windows message window could not be created.
+    WindowCreate {
+        /// Underlying OS error.
+        source: io::Error,
+    },
+    /// The Windows notification area icon operation failed.
+    TrayIcon {
+        /// Operation that failed.
+        operation: &'static str,
+        /// Underlying OS error.
+        source: io::Error,
+    },
     /// A Windows hotkey registration failed.
     RegisterHotkey {
         /// Windows hotkey identifier.
@@ -86,6 +103,21 @@ impl fmt::Display for Error {
                     "invalid binding id in config.toml: {id} (expected: 1..={max})"
                 )
             }
+            Self::WindowClass { source } => {
+                write!(
+                    formatter,
+                    "failed to register hidden window class: {source}"
+                )
+            }
+            Self::WindowCreate { source } => {
+                write!(
+                    formatter,
+                    "failed to create hidden message window: {source}"
+                )
+            }
+            Self::TrayIcon { operation, source } => {
+                write!(formatter, "failed to {operation}: {source}")
+            }
             Self::RegisterHotkey { id, source } => {
                 write!(formatter, "failed to register hotkey {id}: {source}")
             }
@@ -108,6 +140,9 @@ impl error::Error for Error {
     fn source(&self) -> Option<&(dyn error::Error + 'static)> {
         match self {
             Self::ConfigRead { source, .. }
+            | Self::WindowClass { source }
+            | Self::WindowCreate { source }
+            | Self::TrayIcon { source, .. }
             | Self::RegisterHotkey { source, .. }
             | Self::MessageLoop { source }
             | Self::SendInput { source, .. } => Some(source),

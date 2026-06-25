@@ -1,6 +1,6 @@
 # f-ls-windows
 
-Small Windows-only Rust binary for triggering an input sequence through 16 global hotkeys.
+Small Windows-only Rust background app for triggering an input sequence through 16 global hotkeys.
 
 By default, the hotkeys are:
 
@@ -16,6 +16,9 @@ Each hotkey sends, through `user32.dll`:
 
 Mouse movements are configured as relative `x, y` deltas and default to `0, 0`.
 The delay range is also configurable per action with `InputAction::with_delay(...)`.
+
+The app runs without a console window on Windows and adds an icon to the notification area.
+Right-click the tray icon to reload `config.toml` or quit the app.
 
 ## Configuration
 
@@ -45,6 +48,8 @@ The program only works on Windows. On other platforms, it still compiles and exi
 ## Technical Notes
 
 - Global hotkeys are registered with `RegisterHotKey`.
+- A hidden message-only window owns the hotkeys and tray icon callbacks.
 - The message loop uses `GetMessageW`.
+- The notification area icon uses `Shell_NotifyIconW`.
 - Input injection uses `SendInput` in two batches, preserving order while randomizing the keyboard/mouse delay.
 - `MOD_NOREPEAT` is added during registration to avoid repeated triggers while a key is held down.
