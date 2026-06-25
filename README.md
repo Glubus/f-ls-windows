@@ -1,19 +1,38 @@
 # f-ls-windows
 
-Petit binaire Rust Windows-only pour déclencher une séquence d'inputs via 16 raccourcis globaux.
+Small Windows-only Rust binary for triggering an input sequence through 16 global hotkeys.
 
-Par défaut, les raccourcis sont :
+By default, the hotkeys are:
 
-- `Shift+1` à `Shift+0`
-- `F1` à `F6`
+- `Shift+1` through `Shift+0`
+- `F1` through `F6`
 
-Chaque raccourci envoie, via `user32.dll` :
+Each hotkey sends, through `user32.dll`:
 
-1. `Flèche gauche`
-2. un déplacement souris relatif
-3. un clic gauche
+1. `Left Arrow`
+2. a randomized delay between `80ms` and `140ms`
+3. a relative mouse move
+4. a left click
 
-Les déplacements souris existent dans la configuration, mais ils sont à `0, 0` par défaut. Renseigne-les dans `src/config.rs` quand tu connais les deltas exacts.
+Mouse movements are configured as relative `x, y` deltas and default to `0, 0`.
+The delay range is also configurable per action with `InputAction::with_delay(...)`.
+
+## Configuration
+
+At startup, the program automatically reads `config.toml` from the current directory if it exists.
+Each section matches a hotkey binding id, with `x` and `y` for the relative mouse move:
+
+```toml
+[1]
+x = 0
+y = 0
+
+[15]
+x = 0
+y = 0
+```
+
+Valid ids are `1` through `16`. You can define only `1` through `15` if the last hotkey should keep the default `0, 0` movement.
 
 ## Build
 
@@ -21,11 +40,11 @@ Les déplacements souris existent dans la configuration, mais ils sont à `0, 0`
 cargo build --release
 ```
 
-Le programme ne fonctionne que sous Windows. Sur une autre plateforme, il compile et affiche une erreur proprement au lancement.
+The program only works on Windows. On other platforms, it still compiles and exits with a clear runtime error.
 
-## Notes techniques
+## Technical Notes
 
-- Hotkeys globaux avec `RegisterHotKey`.
-- Boucle de messages avec `GetMessageW`.
-- Injection groupée avec `SendInput`, pour limiter la latence et garder l'ordre exact.
-- `MOD_NOREPEAT` est ajouté à l'enregistrement pour éviter les répétitions quand une touche reste enfoncée.
+- Global hotkeys are registered with `RegisterHotKey`.
+- The message loop uses `GetMessageW`.
+- Input injection uses `SendInput` in two batches, preserving order while randomizing the keyboard/mouse delay.
+- `MOD_NOREPEAT` is added during registration to avoid repeated triggers while a key is held down.

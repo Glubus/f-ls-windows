@@ -9,7 +9,10 @@ mod windows;
 #[cfg(not(windows))]
 mod unsupported;
 
-pub use config::{Binding, BindingId, Config, Hotkey, InputAction, Modifiers, MouseMove};
+pub use config::{
+    Binding, BindingId, Config, DEFAULT_CONFIG_FILE, Hotkey, InputAction, InputDelay, Modifiers,
+    MouseMove,
+};
 pub use error::{Error, Result};
 
 /// Runs the input binder with the default configuration.
@@ -19,7 +22,8 @@ pub use error::{Error, Result};
 /// Returns an error if the platform is unsupported, a hotkey cannot be
 /// registered, the Windows message loop fails, or input injection fails.
 pub fn run() -> Result<()> {
-    run_with_config(&Config::default())
+    let config = Config::from_file_or_default(DEFAULT_CONFIG_FILE)?;
+    run_with_config(&config)
 }
 
 /// Runs the input binder with a custom configuration.

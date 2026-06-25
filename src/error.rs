@@ -1,6 +1,6 @@
 //! Error types.
 
-use std::{error, fmt, io};
+use std::{error, fmt, io, path::PathBuf};
 
 /// Crate-local result type.
 pub type Result<T> = std::result::Result<T, Error>;
@@ -12,6 +12,27 @@ pub enum Error {
     UnsupportedPlatform,
     /// Two bindings use the same Windows hotkey identifier.
     DuplicateHotkeyId(BindingIdValue),
+    /// The TOML configuration file could not be read.
+    ConfigRead {
+        /// Configuration file path.
+        path: PathBuf,
+        /// Underlying IO error.
+        source: io::Error,
+    },
+    /// The TOML configuration file could not be parsed.
+    ConfigParse {
+        /// Configuration file path.
+        path: PathBuf,
+        /// Underlying TOML parse error.
+        source: toml::de::Error,
+    },
+    /// The TOML configuration references a binding id that does not exist.
+    InvalidConfigBindingId {
+        /// Invalid binding id from the TOML table name.
+        id: String,
+        /// Highest supported binding id.
+        max: usize,
+    },
     /// A Windows hotkey registration failed.
     RegisterHotkey {
         /// Windows hotkey identifier.
@@ -41,23 +62,35 @@ pub type BindingIdValue = u8;
 impl fmt::Display for Error {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::UnsupportedPlatform => {
-                formatter.write_str("ce programme doit etre lance sous Windows")
-            }
+            Self::UnsupportedPlatform => formatter.write_str("this program must be run on Windows"),
             Self::DuplicateHotkeyId(id) => {
-                write!(formatter, "identifiant de hotkey duplique: {id}")
+                write!(formatter, "duplicate hotkey id: {id}")
+            }
+            Self::ConfigRead { path, source } => {
+                write!(
+                    formatter,
+                    "failed to read configuration {}: {source}",
+                    path.display()
+                )
+            }
+            Self::ConfigParse { path, source } => {
+                write!(
+                    formatter,
+                    "invalid TOML configuration in {}: {source}",
+                    path.display()
+                )
+            }
+            Self::InvalidConfigBindingId { id, max } => {
+                write!(
+                    formatter,
+                    "invalid binding id in config.toml: {id} (expected: 1..={max})"
+                )
             }
             Self::RegisterHotkey { id, source } => {
-                write!(
-                    formatter,
-                    "impossible d'enregistrer la hotkey {id}: {source}"
-                )
+                write!(formatter, "failed to register hotkey {id}: {source}")
             }
             Self::MessageLoop { source } => {
-                write!(
-                    formatter,
-                    "la boucle de messages Windows a echoue: {source}"
-                )
+                write!(formatter, "Windows message loop failed: {source}")
             }
             Self::SendInput {
                 requested,
@@ -65,7 +98,7 @@ impl fmt::Display for Error {
                 source,
             } => write!(
                 formatter,
-                "SendInput a envoye {sent}/{requested} evenements: {source}"
+                "SendInput sent {sent}/{requested} events: {source}"
             ),
         }
     }
@@ -74,10 +107,14 @@ impl fmt::Display for Error {
 impl error::Error for Error {
     fn source(&self) -> Option<&(dyn error::Error + 'static)> {
         match self {
-            Self::RegisterHotkey { source, .. }
+            Self::ConfigRead { source, .. }
+            | Self::RegisterHotkey { source, .. }
             | Self::MessageLoop { source }
             | Self::SendInput { source, .. } => Some(source),
-            Self::UnsupportedPlatform | Self::DuplicateHotkeyId(_) => None,
+            Self::ConfigParse { source, .. } => Some(source),
+            Self::UnsupportedPlatform
+            | Self::DuplicateHotkeyId(_)
+            | Self::InvalidConfigBindingId { .. } => None,
         }
     }
 }

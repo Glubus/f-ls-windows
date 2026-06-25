@@ -1,8 +1,8 @@
 //! Windows hotkey registration and input injection.
 
-use std::{ffi::c_void, io, mem, ptr};
+use std::{ffi::c_void, io, mem, ptr, thread, time::Duration};
 
-use crate::{Binding, Config, Error, InputAction, MouseMove, Result};
+use crate::{Binding, Config, Error, InputAction, InputDelay, MouseMove, Result};
 
 const INPUT_MOUSE: u32 = 0;
 const INPUT_KEYBOARD: u32 = 1;
@@ -188,14 +188,20 @@ fn message_loop(config: &Config) -> Result<()> {
 
 fn send_action(action: InputAction) -> Result<()> {
     let movement = action.mouse_move();
-    let inputs = [
-        key_input(VK_LEFT, 0),
-        key_input(VK_LEFT, KEYEVENTF_KEYUP),
+    let keyboard_inputs = [key_input(VK_LEFT, 0), key_input(VK_LEFT, KEYEVENTF_KEYUP)];
+    send_inputs(&keyboard_inputs)?;
+
+    thread::sleep(randomized_delay(action.delay()));
+
+    let mouse_inputs = [
         mouse_move_input(movement),
         mouse_button_input(MOUSEEVENTF_LEFTDOWN),
         mouse_button_input(MOUSEEVENTF_LEFTUP),
     ];
+    send_inputs(&mouse_inputs)
+}
 
+fn send_inputs(inputs: &[Input]) -> Result<()> {
     let requested = u32::try_from(inputs.len()).expect("input batch length fits in u32");
     let input_size = i32::try_from(mem::size_of::<Input>()).expect("INPUT size fits in i32");
 
@@ -212,6 +218,11 @@ fn send_action(action: InputAction) -> Result<()> {
     }
 
     Ok(())
+}
+
+fn randomized_delay(delay: InputDelay) -> Duration {
+    let delay_ms = rand::random_range(delay.min_ms()..=delay.max_ms());
+    Duration::from_millis(u64::from(delay_ms))
 }
 
 fn key_input(virtual_key: u16, flags: u32) -> Input {
